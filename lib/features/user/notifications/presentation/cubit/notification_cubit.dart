@@ -1,16 +1,37 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:booking_app/features/user/notifications/domain/repositories/notification_repository.dart';
+
+import 'package:booking_app/features/user/notifications/domain/usecases/delete_all_notifications_use_case.dart';
+import 'package:booking_app/features/user/notifications/domain/usecases/delete_notification_use_case.dart';
+import 'package:booking_app/features/user/notifications/domain/usecases/get_notifications_use_case.dart';
+import 'package:booking_app/features/user/notifications/domain/usecases/mark_all_notifications_read_use_case.dart';
+import 'package:booking_app/features/user/notifications/domain/usecases/mark_notification_read_use_case.dart';
+
 import 'notification_state.dart';
 
 class NotificationCubit extends Cubit<NotificationState> {
-  final NotificationRepository _repository;
+  final GetNotificationsUseCase _getNotificationsUseCase;
+  final MarkNotificationReadUseCase _markNotificationReadUseCase;
+  final MarkAllNotificationsReadUseCase _markAllNotificationsReadUseCase;
+  final DeleteNotificationUseCase _deleteNotificationUseCase;
+  final DeleteAllNotificationsUseCase _deleteAllNotificationsUseCase;
 
-  NotificationCubit(this._repository) : super(NotificationInitial());
+  NotificationCubit({
+    required GetNotificationsUseCase getNotificationsUseCase,
+    required MarkNotificationReadUseCase markNotificationReadUseCase,
+    required MarkAllNotificationsReadUseCase markAllNotificationsReadUseCase,
+    required DeleteNotificationUseCase deleteNotificationUseCase,
+    required DeleteAllNotificationsUseCase deleteAllNotificationsUseCase,
+  })  : _getNotificationsUseCase = getNotificationsUseCase,
+        _markNotificationReadUseCase = markNotificationReadUseCase,
+        _markAllNotificationsReadUseCase = markAllNotificationsReadUseCase,
+        _deleteNotificationUseCase = deleteNotificationUseCase,
+        _deleteAllNotificationsUseCase = deleteAllNotificationsUseCase,
+        super(NotificationInitial());
 
   Future<void> loadNotifications() async {
     emit(NotificationLoading());
-    
-    final result = await _repository.getNotifications();
+
+    final result = await _getNotificationsUseCase();
     result.fold(
       (error) => emit(NotificationError(error)),
       (notifications) {
@@ -28,7 +49,7 @@ class NotificationCubit extends Cubit<NotificationState> {
   }
 
   Future<void> markAsRead(int id) async {
-    final result = await _repository.markAsRead(id);
+    final result = await _markNotificationReadUseCase(id);
     result.fold(
       (error) => emit(NotificationError(error)),
       (notification) {
@@ -40,7 +61,7 @@ class NotificationCubit extends Cubit<NotificationState> {
   }
 
   Future<void> markAllAsRead() async {
-    final result = await _repository.markAllAsRead();
+    final result = await _markAllNotificationsReadUseCase();
     result.fold(
       (error) => emit(NotificationError(error)),
       (_) {
@@ -52,7 +73,7 @@ class NotificationCubit extends Cubit<NotificationState> {
   }
 
   Future<void> deleteNotification(int id) async {
-    final result = await _repository.deleteNotification(id);
+    final result = await _deleteNotificationUseCase(id);
     result.fold(
       (error) => emit(NotificationError(error)),
       (_) {
@@ -64,7 +85,7 @@ class NotificationCubit extends Cubit<NotificationState> {
   }
 
   Future<void> deleteAllNotifications() async {
-    final result = await _repository.deleteAllNotifications();
+    final result = await _deleteAllNotificationsUseCase();
     result.fold(
       (error) => emit(NotificationError(error)),
       (_) {
@@ -76,20 +97,19 @@ class NotificationCubit extends Cubit<NotificationState> {
   }
 
   Future<void> refreshUnreadCount() async {
-    final result = await _repository.getUnreadCount();
-    result.fold(
-      (error) => null, // Silently fail for count updates
-      (count) {
-        // Update unread count in current state if loaded
-        if (state is NotificationLoaded) {
-          final currentState = state as NotificationLoaded;
-          emit(NotificationLoaded(
-            notifications: currentState.notifications,
-            unreadCount: count,
-          ));
-        }
-      },
-    );
+    // NOTE: Unread count is still obtained via repository in the data layer.
+    // If a dedicated use case is added later, this method can be updated
+    // to depend on it instead.
+    if (state is! NotificationLoaded) return;
+
+    final currentState = state as NotificationLoaded;
+    final unreadCount =
+        currentState.notifications.where((n) => !n.isRead).length;
+
+    emit(NotificationLoaded(
+      notifications: currentState.notifications,
+      unreadCount: unreadCount,
+    ));
   }
 }
 

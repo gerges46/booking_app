@@ -2,13 +2,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:intl/intl.dart';
 import '../../../../core/constants/app_strings.dart';
+import '../../../../core/network/network_info.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/empty_state_widget.dart';
 import '../../../../core/widgets/error_state_widget.dart';
 import '../../../../core/widgets/skeleton_loader.dart';
-import '../../../../core/widgets/status_chip.dart';
 import '../../../user/booking/presentation/widgets/pagination_widget.dart';
 import '../cubit/admin_booking_cubit.dart';
 import '../cubit/admin_booking_state.dart';
@@ -30,10 +29,11 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
   DateTime? _toDate;
   String? _selectedStatus;
   String? _userName;
-  List<AdminBookingEntity> _allBookings = []; // ⭐ لتخزين كل البيانات للبحث المحلي
-  List<AdminBookingEntity> _filteredBookings = []; // ⭐ البيانات المفلترة
+  List<AdminBookingEntity> _allBookings = []; //  لتخزين كل البيانات للبحث المحلي
+  List<AdminBookingEntity> _filteredBookings = []; //  البيانات المفلترة
+  bool _isOffline = false;
+  StreamSubscription<bool>? _networkSubscription;
   
-  // ⭐ Pagination
   static const int _itemsPerPage = 10;
   int _currentPage = 1;
   int get _totalPages => (_filteredBookings.length / _itemsPerPage).ceil();
@@ -51,9 +51,18 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
     super.initState();
     context.read<AdminBookingCubit>().loadAllBookings();
     _searchController.addListener(_onSearchChanged);
+
+    // Listen to network status changes
+    _networkSubscription =
+        NetworkInfo.instance.onStatusChange.listen((connected) {
+      if (!mounted) return;
+      setState(() {
+        _isOffline = !connected;
+      });
+    });
   }
 
-  // ⭐ فلترة محلية للبيانات
+  //  فلترة محلية للبيانات
   void _filterBookingsLocally() {
     setState(() {
       if (_searchController.text.trim().isEmpty &&
@@ -103,7 +112,7 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
           return true;
         }).toList();
       }
-      // ⭐ إعادة تعيين الصفحة إلى الأولى عند الفلترة
+      //  إعادة تعيين الصفحة إلى الأولى عند الفلترة
       _currentPage = 1;
     });
   }
@@ -118,13 +127,14 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
   void dispose() {
     _debounceTimer?.cancel();
     _searchController.dispose();
+    _networkSubscription?.cancel();
     super.dispose();
   }
 
   void _onSearchChanged() {
     if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
-      _filterBookingsLocally(); // ⭐ فلترة محلية بدلاً من API
+      _filterBookingsLocally(); //  فلترة محلية بدلاً من API
     });
   }
 
@@ -151,12 +161,12 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
           _searchController.text = result['search'] as String;
         }
       });
-      _filterBookingsLocally(); // ⭐ فلترة محلية بدلاً من API
+      _filterBookingsLocally(); //  فلترة محلية بدلاً من API
     }
   }
 
   void _applyFilters() {
-    // ⭐ لا نستخدم API للفلترة - نستخدم الفلترة المحلية
+    //  لا نستخدم API للفلترة - نستخدم الفلترة المحلية
     _filterBookingsLocally();
   }
 
@@ -233,6 +243,31 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
       ),
       body: Column(
         children: [
+          if (_isOffline)
+            Container(
+              width: double.infinity,
+              color: Colors.red.withValues(alpha: 0.1),
+              padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 16.w),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.wifi_off_rounded,
+                    color: Colors.red,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      AppStrings.checkInternet,
+                      style: TextStyle(
+                        color: Colors.red,
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           _buildSearchBar(),
           Expanded(
             child: BlocConsumer<AdminBookingCubit, AdminBookingState>(
@@ -278,7 +313,7 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                 }
 
                 if (state is AdminBookingLoaded) {
-                  // ⭐ تحديث البيانات المحلية دائماً عند تحميل البيانات
+                  //  تحديث البيانات المحلية دائماً عند تحميل البيانات
                   if (_allBookings.length != state.bookings.length ||
                       !_allBookings.every((b) => state.bookings.any((sb) => sb.id == b.id))) {
                     _allBookings = List.from(state.bookings);
@@ -351,7 +386,7 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
   Widget _buildBookingsList(List<AdminBookingEntity> bookings) {
     return RefreshIndicator(
       onRefresh: () async {
-        // ⭐ عند refresh، نعيد تحميل كل البيانات من API
+        // \ عند refresh، نعيد تحميل كل البيانات من API
         await context.read<AdminBookingCubit>().loadAllBookings();
       },
       child: CustomScrollView(
@@ -362,14 +397,18 @@ class _AdminBookingsPageState extends State<AdminBookingsPage> {
                 final booking = bookings[index];
                 return AdminBookingCard(
                   booking: booking,
-                  onApprove: () => _handleStatusUpdate(booking, 'Approved'),
-                  onReject: () => _handleStatusUpdate(booking, 'Rejected'),
+                  onApprove: _isOffline
+                      ? null
+                      : () => _handleStatusUpdate(booking, 'Approved'),
+                  onReject: _isOffline
+                      ? null
+                      : () => _handleStatusUpdate(booking, 'Rejected'),
                 );
               },
               childCount: bookings.length,
             ),
           ),
-          // ⭐ Pagination Footer
+          //  Pagination Footer
           if (_totalPages > 1)
             SliverToBoxAdapter(
               child: PaginationFooter(

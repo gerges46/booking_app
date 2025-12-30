@@ -1019,15 +1019,23 @@
 // }
 // lib/features/user/booking/presentation/pages/my_bookings_page.dart
 
+import 'dart:async';
+
 import 'package:booking_app/features/user/booking/domain/entities/booking_entities.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../../core/constants/app_strings.dart';
+import '../../../../../core/network/network_info.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/widgets/empty_state_widget.dart';
 import '../../../../../core/widgets/loading_widget.dart';
+import '../../../../../core/routes/app_routes.dart';
+import '../../../../../core/widgets/notification_badge.dart';
+import '../../../notifications/presentation/cubit/notification_cubit.dart';
+import '../../../notifications/presentation/cubit/notification_state.dart';
 import '../cubit/booking_cubit.dart';
 import '../cubit/booking_state.dart';
 import '../widgets/pagination_widget.dart'; // الويدجت الجديد
@@ -1047,20 +1055,32 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   String _sortBy = 'date'; // 'date', 'status'
   bool _sortAscending = false;
   BookingStatus? _statusFilter; // null means all statuses
+  bool _isOffline = false;
+  StreamSubscription<bool>? _networkSubscription;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _loadBookings();
+        // Load notifications to show badge count
+        context.read<NotificationCubit>().loadNotifications();
       }
     });
     _scrollController.addListener(_onScroll);
+    _networkSubscription =
+        NetworkInfo.instance.onStatusChange.listen((connected) {
+      if (!mounted) return;
+      setState(() {
+        _isOffline = !connected;
+      });
+    });
   }
   @override
   void dispose() {
     _scrollController.dispose();
     _searchController.dispose();
+     _networkSubscription?.cancel();
     super.dispose();
   }
 
@@ -1098,6 +1118,19 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   }
 
   void _navigateToCreateBooking() async {
+    if (_isOffline) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(AppStrings.checkInternet),
+          backgroundColor: AppColors.errorDark,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+        ),
+      );
+      return;
+    }
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
@@ -1114,6 +1147,20 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
   }
 
   void _navigateToEditBooking(BookingEntity booking) async {
+    if (_isOffline) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(AppStrings.checkInternet),
+          backgroundColor: AppColors.errorDark,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+        ),
+      );
+      return;
+    }
+
     if (booking.status != BookingStatus.pending) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1241,6 +1288,74 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
        
         automaticallyImplyLeading: false,
         actions: [
+          // Reminders Icon
+          Container(
+            margin: EdgeInsets.only(left: 8.w),
+            decoration: BoxDecoration(
+              color: isDark 
+                  ? AppColors.cardDark 
+                  : AppColors.primarySoft.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12.r),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                width: 1,
+              ),
+            ),
+            child: IconButton(
+              icon: Icon(
+                Icons.event_available_outlined, 
+                color: AppColors.primary,
+                size: 22.sp,
+              ),
+              onPressed: () {
+                Navigator.pushNamed(context, AppRoutes.reminders);
+              },
+              tooltip: AppStrings.reminders,
+            ),
+          ),
+          SizedBox(width: 8.w),
+          // Notifications Icon with Badge
+          BlocBuilder<NotificationCubit, NotificationState>(
+            builder: (context, state) {
+              int unreadCount = 0;
+              if (state is NotificationLoaded) {
+                unreadCount = state.unreadCount;
+              }
+              return Container(
+                margin: EdgeInsets.only(left: 8.w),
+                decoration: BoxDecoration(
+                  color: isDark 
+                      ? AppColors.cardDark 
+                      : AppColors.primarySoft.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12.r),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.1),
+                    width: 1,
+                  ),
+                ),
+                child: IconButton(
+                  icon: NotificationBadge(
+                    count: unreadCount,
+                    child: Icon(
+                      Icons.notifications_outlined, 
+                      color: AppColors.primary,
+                      size: 22.sp,
+                    ),
+                  ),
+                  onPressed: () async {
+                    await Navigator.pushNamed(context, AppRoutes.notifications);
+                    // Refresh notifications when returning
+                    if (mounted) {
+                      context.read<NotificationCubit>().loadNotifications();
+                    }
+                  },
+                  tooltip: AppStrings.notifications,
+                ),
+              );
+            },
+          ),
+          SizedBox(width: 8.w),
+          // Refresh Icon
           Container(
             margin: EdgeInsets.only(left: 8.w),
             decoration: BoxDecoration(
@@ -1265,7 +1380,35 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
           SizedBox(width: 16.w),
         ],
       ),
-      body: BlocConsumer<BookingCubit, BookingState>(
+      body: Column(
+        children: [
+          if (_isOffline)
+            Container(
+              width: double.infinity,
+              color: Colors.red.withValues(alpha: 0.1),
+              padding: EdgeInsets.symmetric(vertical: 8.h, horizontal: 16.w),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.wifi_off_rounded,
+                    color: Colors.red,
+                  ),
+                  SizedBox(width: 8.w),
+                  Expanded(
+                    child: Text(
+                      AppStrings.checkInternet,
+                      style: TextStyle(
+                        color: Colors.red,
+                        fontSize: 13.sp,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: BlocConsumer<BookingCubit, BookingState>(
         listenWhen: (previous, current) {
           if (current is BookingError && previous is BookingListLoaded) {
             return false;
@@ -1413,6 +1556,9 @@ class _MyBookingsPageState extends State<MyBookingsPage> {
 
           return const Center(child: Text('لا توجد بيانات'));
         },
+      ),
+          ),
+        ],
       ),
       floatingActionButton: Container(
         decoration: BoxDecoration(

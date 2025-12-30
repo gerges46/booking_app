@@ -55,10 +55,8 @@ class _SplashPageState extends State<SplashPage>
   }
 
   void _navigateAfterDelay() {
-    // ⭐ استخدم postFrameCallback عشان تتأكد إن الـ widget tree خلص بناء
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(seconds: 2), () async {
-        // ⭐ تأكد إن الـ widget لسه موجود قبل الـ navigation
+      Future.delayed(const Duration(seconds: 3), () async {
         if (!mounted) return;
 
         // Check if onboarding was completed
@@ -111,17 +109,17 @@ class _SplashPageState extends State<SplashPage>
       if (authState is AuthAuthenticated) {
         // Check user role
         final role = authState.user.role.trim().toLowerCase();
-        debugPrint('🔐 Splash - User Role: "${authState.user.role}" -> Normalized: "$role"');
+        debugPrint(' Splash - User Role: "${authState.user.role}" -> Normalized: "$role"');
         
         if (role == 'admin') {
-          debugPrint('✅ Splash - Navigating to Admin Dashboard');
+          debugPrint(' Splash - Navigating to Admin Dashboard');
           destination = const AdminDashboardPage();
         } else {
-          debugPrint('✅ Splash - Navigating to User Home');
+          debugPrint(' Splash - Navigating to User Home');
           destination = const HomePage();
         }
       } else {
-        debugPrint('🔐 Splash - No authenticated user, navigating to Login');
+        debugPrint(' Splash - No authenticated user, navigating to Login');
         destination = const LoginPage();
       }
     }

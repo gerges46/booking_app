@@ -1350,7 +1350,7 @@ class _ProfilePageState extends State<ProfilePage> {
             borderRadius: BorderRadius.circular(20.r),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 blurRadius: 25,
                 spreadRadius: -5,
               ),
@@ -1366,13 +1366,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
-                    colors: [AppColors.error, AppColors.error.withOpacity(0.8)],
+                    colors: [AppColors.error, AppColors.error.withValues(alpha: 0.8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.error.withOpacity(0.3),
+                      color: AppColors.error.withValues(alpha: 0.3),
                       blurRadius: 15,
                       offset: const Offset(0, 4),
                     ),
@@ -1417,7 +1417,7 @@ class _ProfilePageState extends State<ProfilePage> {
                             borderRadius: BorderRadius.circular(12.r),
                           ),
                           side: BorderSide(
-                            color: AppColors.border.withOpacity(0.4),
+                            color: AppColors.border.withValues(alpha: 0.4),
                             width: 1.2,
                           ),
                         ),
@@ -1439,7 +1439,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         gradient: LinearGradient(
                           colors: [
                             AppColors.error,
-                            AppColors.error.withOpacity(0.8),
+                            AppColors.error.withValues(alpha: 0.8),
                           ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1447,7 +1447,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         borderRadius: BorderRadius.circular(12.r),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.error.withOpacity(0.3),
+                            color: AppColors.error.withValues(alpha: 0.3),
                             blurRadius: 10,
                             offset: const Offset(0, 4),
                           ),
@@ -1556,42 +1556,46 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
 
                           // Center content
-                          Center(
+                          Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 8.h),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Container(
-                                  width: 88.w,
-                                  height: 88.w,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.25),
-                                        blurRadius: 16,
-                                        offset: const Offset(0, 6),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ClipOval(
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        gradient: LinearGradient(
-                                          colors: AppColors.primaryGradient,
-                                          begin: Alignment.topLeft,
-                                          end: Alignment.bottomRight,
+                                Flexible(
+                                  child: Container(
+                                    width: 88.w,
+                                    height: 88.w,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Colors.white,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha:  0.25),
+                                          blurRadius: 16,
+                                          offset: const Offset(0, 6),
                                         ),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          user.fullName.isNotEmpty
-                                              ? user.fullName[0].toUpperCase()
-                                              : 'U',
-                                          style: TextStyle(
-                                            fontSize: 38.sp,
-                                            fontWeight: FontWeight.w900,
-                                            color: Colors.white,
+                                      ],
+                                    ),
+                                    child: ClipOval(
+                                      child: Container(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            colors: AppColors.primaryGradient,
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            user.fullName.isNotEmpty
+                                                ? user.fullName[0].toUpperCase()
+                                                : 'U',
+                                            style: TextStyle(
+                                              fontSize: 38.sp,
+                                              fontWeight: FontWeight.w900,
+                                              color: Colors.white,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -1599,29 +1603,38 @@ class _ProfilePageState extends State<ProfilePage> {
                                   ),
                                 ),
                                 SizedBox(height: 12.h),
-                                Text(
-                                  user.fullName,
-                                  style: TextStyle(
-                                    fontSize: 20.sp,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
+                                Flexible(
+                                  child: Text(
+                                    user.fullName,
+                                    style: TextStyle(
+                                      fontSize: 20.sp,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.white,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 SizedBox(height: 4.h),
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 14.w,
-                                    vertical: 4.h,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.18),
-                                    borderRadius: BorderRadius.circular(20.r),
-                                  ),
-                                  child: Text(
-                                    user.email,
-                                    style: TextStyle(
-                                      fontSize: 13.sp,
-                                      color: Colors.white.withOpacity(0.9),
+                                Flexible(
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 14.w,
+                                      vertical: 4.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha:  0.18),
+                                      borderRadius: BorderRadius.circular(20.r),
+                                    ),
+                                    child: Text(
+                                      user.email,
+                                      style: TextStyle(
+                                        fontSize: 13.sp,
+                                        color: Colors.white.withValues(alpha: 0.9),
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ),
@@ -1707,7 +1720,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
                       SizedBox(height: 28.h),
 
-                      // ─── Account Info ───────────────────────────────────────
                       _buildSectionCard(
                         title: AppStrings.accountInfo,
                         icon: Icons.person_outline,
@@ -1722,7 +1734,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                       SizedBox(height: 20.h),
 
-                      // ─── Settings ───────────────────────────────────────────
+                      
                       _buildSectionCard(
                         title: AppStrings.settings,
                         icon: Icons.settings_outlined,
@@ -1736,7 +1748,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                 trailing: Switch(
                                   value: themeMode == ThemeMode.dark,
                                   onChanged: (_) => context.read<ThemeCubit>().toggleTheme(),
-                                  activeColor: AppColors.primary,
+                                  activeThumbColor: AppColors.primary,
                                 ),
                               );
                             },
@@ -1762,7 +1774,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               style: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w600),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.error.withOpacity(0.12),
+                              backgroundColor: AppColors.error.withValues( alpha: .12),
                               foregroundColor: AppColors.error,
                               elevation: 0,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
@@ -1803,11 +1815,11 @@ class _ProfilePageState extends State<ProfilePage> {
       margin: EdgeInsets.symmetric(horizontal: 16.w),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(16.r),
-        border: Border.all(color: AppColors.border.withOpacity(0.15), width: 1),
+          borderRadius: BorderRadius.circular(16.r),
+          border: Border.all(color: AppColors.border.withValues(alpha: 0.15), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha:  0.04),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -1859,9 +1871,9 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.09),
+        color: color.withValues(alpha:  0.09),
         borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: color.withOpacity(0.22), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.22), width: 1),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1869,7 +1881,7 @@ class _StatCard extends StatelessWidget {
           Container(
             padding: EdgeInsets.all(8.w),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.18),
+              color: color.withValues(alpha:  0.18),
               shape: BoxShape.circle,
             ),
             child: Icon(icon, color: color, size: 20.sp),
@@ -1888,7 +1900,7 @@ class _StatCard extends StatelessWidget {
             title,
             style: TextStyle(
               fontSize: 11.5.sp,
-              color: color.withOpacity(0.85),
+              color: color.withValues(alpha: 0.85),
               fontWeight: FontWeight.w600,
             ),
             textAlign: TextAlign.center,
@@ -1918,7 +1930,7 @@ class _InfoTile extends StatelessWidget {
       leading: Container(
         padding: EdgeInsets.all(8.w),
         decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.1),
+          color: AppColors.primary.withValues(alpha: 0.1),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: AppColors.primary, size: 20.sp),
@@ -1934,7 +1946,7 @@ class _InfoTile extends StatelessWidget {
       trailing: Icon(
         Icons.chevron_left_rounded,
         size: 20.sp,
-        color: AppColors.textSecondary.withOpacity(0.5),
+        color: AppColors.textSecondary.withValues(alpha: 0.5),
       ),
     );
   }
@@ -1960,7 +1972,7 @@ class _SettingsTile extends StatelessWidget {
       leading: Container(
         padding: EdgeInsets.all(8.w),
         decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.1),
+          color: AppColors.primary.withValues(alpha:  0.1),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: AppColors.primary, size: 20.sp),

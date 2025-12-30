@@ -65,6 +65,10 @@
 //   }
 // }
 
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../../../core/constants/api_constants.dart';
 import '../../../../../core/network/dio_client.dart';
 import '../models/booking_model.dart';
@@ -91,8 +95,11 @@ abstract class BookingRemoteDataSource {
 
 class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
   final DioClient _dioClient;
+  final SharedPreferences _prefs;
 
-  BookingRemoteDataSourceImpl(this._dioClient);
+  static const String _bookingsCacheKey = 'user_bookings_cache_v1';
+
+  BookingRemoteDataSourceImpl(this._dioClient, this._prefs);
 
   @override
   Future<BookingModel> createBooking({
@@ -185,22 +192,35 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     required int pageNumber,
     required int pageSize,
   }) async {
-    final response = await _dioClient.get(
-      ApiConstants.userBookings,
-      queryParameters: {
-        'pageNumber': pageNumber,
-        'pageSize': pageSize,
-      },
-    );
-
-    if (response.statusCode == 200) {
-      final data = response.data as Map<String, dynamic>;
-      return PaginatedResponse.fromJson(
-        data,
-        (json) => BookingModel.fromJson(json),
+    try {
+      final response = await _dioClient.get(
+        ApiConstants.userBookings,
+        queryParameters: {
+          'pageNumber': pageNumber,
+          'pageSize': pageSize,
+        },
       );
-    } else {
-      throw Exception('فشل تحميل الحجوزات: ${response.statusCode}');
+
+      if (response.statusCode == 200) {
+        final data = response.data as Map<String, dynamic>;
+
+        // Cache last successful result for offline mode
+        _cachePaginatedBookings(data);
+
+        return PaginatedResponse.fromJson(
+          data,
+          (json) => BookingModel.fromJson(json),
+        );
+      } else {
+        throw Exception('فشل تحميل الحجوزات: ${response.statusCode}');
+      }
+    } catch (e) {
+      // Try to fallback to cached data when offline or on network error
+      final cached = _getCachedPaginatedBookings();
+      if (cached != null) {
+        return cached;
+      }
+      rethrow;
     }
   }
 
@@ -229,5 +249,32 @@ class BookingRemoteDataSourceImpl implements BookingRemoteDataSource {
     );
     
     return response.data['message'] ?? 'Booking deleted successfully';
+  }
+
+  void _cachePaginatedBookings(Map<String, dynamic> json) {
+    try {
+      final encoded = jsonEncode(json);
+      _prefs.setString(_bookingsCacheKey, encoded);
+    } catch (e) {
+      // Cache failure should never break the main flow
+      // ignore: avoid_print
+      print('⚠️ Failed to cache bookings: $e');
+    }
+  }
+
+  PaginatedResponse<BookingModel>? _getCachedPaginatedBookings() {
+    try {
+      final raw = _prefs.getString(_bookingsCacheKey);
+      if (raw == null) return null;
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return PaginatedResponse.fromJson(
+        decoded,
+        (json) => BookingModel.fromJson(json),
+      );
+    } catch (e) {
+      // ignore: avoid_print
+      print('⚠️ Failed to read cached bookings: $e');
+      return null;
+    }
   }
 }

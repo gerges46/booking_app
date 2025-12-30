@@ -261,6 +261,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'core/network/dio_client.dart';
+import 'core/network/network_info.dart';
+import 'core/routes/app_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/data/datasources/auth_remote_datasource.dart';
 import 'features/auth/data/repositories/auth_repository_impl.dart';
@@ -279,6 +281,12 @@ import 'features/user/notifications/data/datasources/notification_remote_datasou
 import 'features/user/notifications/data/datasources/booking_reminder_remote_datasource.dart';
 import 'features/user/notifications/data/repositories/notification_repository_impl.dart';
 import 'features/user/notifications/data/repositories/booking_reminder_repository_impl.dart';
+import 'features/user/notifications/domain/usecases/delete_all_notifications_use_case.dart';
+import 'features/user/notifications/domain/usecases/delete_notification_use_case.dart';
+import 'features/user/notifications/domain/usecases/get_notifications_use_case.dart';
+import 'features/user/notifications/domain/usecases/get_upcoming_reminders_use_case.dart';
+import 'features/user/notifications/domain/usecases/mark_all_notifications_read_use_case.dart';
+import 'features/user/notifications/domain/usecases/mark_notification_read_use_case.dart';
 import 'features/user/notifications/presentation/cubit/notification_cubit.dart';
 import 'features/user/notifications/presentation/cubit/reminder_cubit.dart';
 
@@ -429,9 +437,12 @@ import 'features/splash/presentation/pages/splash_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize Date Formatting for Arabic
   await initializeDateFormatting('ar', null);
+
+  // Initialize network status listener (online/offline)
+  await NetworkInfo.instance.initialize();
   
   // System UI Setup
   SystemChrome.setSystemUIOverlayStyle(
@@ -454,7 +465,7 @@ void main() async {
   );
   
   final bookingRepository = BookingRepositoryImpl(
-    BookingRemoteDataSourceImpl(dioClient),
+    BookingRemoteDataSourceImpl(dioClient, prefs),
   );
 
   final userServiceRepository = UserServiceRepositoryImpl(
@@ -517,6 +528,28 @@ class BookingApp extends StatelessWidget {
     final reminderRepository = BookingReminderRepositoryImpl(
       BookingReminderRemoteDataSourceImpl(dioClient),
     );
+
+    // Notification use cases
+    final getNotificationsUseCase = GetNotificationsUseCase(
+      notificationRepository,
+    );
+    final markNotificationReadUseCase = MarkNotificationReadUseCase(
+      notificationRepository,
+    );
+    final markAllNotificationsReadUseCase = MarkAllNotificationsReadUseCase(
+      notificationRepository,
+    );
+    final deleteNotificationUseCase = DeleteNotificationUseCase(
+      notificationRepository,
+    );
+    final deleteAllNotificationsUseCase = DeleteAllNotificationsUseCase(
+      notificationRepository,
+    );
+
+    // Reminder use cases
+    final getUpcomingRemindersUseCase = GetUpcomingRemindersUseCase(
+      reminderRepository,
+    );
     
     return MultiBlocProvider(
       providers: [
@@ -542,10 +575,18 @@ class BookingApp extends StatelessWidget {
           create: (context) => UserServiceCubit(userServiceRepository),
         ),
         BlocProvider<NotificationCubit>(
-          create: (context) => NotificationCubit(notificationRepository),
+          create: (context) => NotificationCubit(
+            getNotificationsUseCase: getNotificationsUseCase,
+            markNotificationReadUseCase: markNotificationReadUseCase,
+            markAllNotificationsReadUseCase: markAllNotificationsReadUseCase,
+            deleteNotificationUseCase: deleteNotificationUseCase,
+            deleteAllNotificationsUseCase: deleteAllNotificationsUseCase,
+          ),
         ),
         BlocProvider<ReminderCubit>(
-          create: (context) => ReminderCubit(reminderRepository),
+          create: (context) => ReminderCubit(
+            getUpcomingRemindersUseCase,
+          ),
         ),
       ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(
@@ -568,6 +609,7 @@ class BookingApp extends StatelessWidget {
                   GlobalWidgetsLocalizations.delegate,
                   GlobalCupertinoLocalizations.delegate,
                 ],
+                onGenerateRoute: AppRoutes.generateRoute,
                 builder: (context, widget) {
                   return Directionality(
                     textDirection: TextDirection.rtl,

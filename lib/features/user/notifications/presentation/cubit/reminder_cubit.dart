@@ -1,16 +1,18 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:booking_app/features/user/notifications/domain/repositories/booking_reminder_repository.dart';
+
+import 'package:booking_app/features/user/notifications/domain/usecases/get_upcoming_reminders_use_case.dart';
+
 import 'reminder_state.dart';
 
 class ReminderCubit extends Cubit<ReminderState> {
-  final BookingReminderRepository _repository;
+  final GetUpcomingRemindersUseCase _getUpcomingRemindersUseCase;
 
-  ReminderCubit(this._repository) : super(ReminderInitial());
+  ReminderCubit(this._getUpcomingRemindersUseCase) : super(ReminderInitial());
 
   Future<void> loadReminders() async {
     emit(ReminderLoading());
-    
-    final result = await _repository.getUpcomingReminders();
+
+    final result = await _getUpcomingRemindersUseCase();
     result.fold(
       (error) => emit(ReminderError(error)),
       (reminders) {

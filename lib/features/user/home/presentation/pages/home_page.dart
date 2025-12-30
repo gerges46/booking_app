@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../../core/constants/app_strings.dart';
-import '../../../../../core/routes/app_routes.dart';
+
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/widgets/notification_badge.dart';
+
 import '../../../booking/presentation/pages/my_bookings_page.dart';
 import '../../../notifications/presentation/cubit/notification_cubit.dart';
-import '../../../notifications/presentation/cubit/notification_state.dart';
+
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -42,27 +42,6 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await Navigator.pushNamed(context, AppRoutes.notifications);
-          // Refresh notifications when returning from notifications page
-          if (mounted) {
-            context.read<NotificationCubit>().loadNotifications();
-          }
-        },
-        child: BlocBuilder<NotificationCubit, NotificationState>(
-          builder: (context, state) {
-            int unreadCount = 0;
-            if (state is NotificationLoaded) {
-              unreadCount = state.unreadCount;
-            }
-            return NotificationBadge(
-              count: unreadCount,
-              child: const Icon(Icons.notifications_outlined),
-            );
-          },
-        ),
-      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: isDark ? AppColors.surfaceDark : AppColors.surface,
@@ -73,7 +52,7 @@ class _HomePageState extends State<HomePage> {
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? Colors.black.withOpacity(0.3)
+                  ? Colors.black.withValues(alpha:  0.3)
                   : AppColors.shadowMedium,
               blurRadius: 20,
               offset: const Offset(0, -5),
@@ -156,7 +135,7 @@ class _HomePageState extends State<HomePage> {
       ),
       decoration: BoxDecoration(
         color: isSelected
-            ? AppColors.primarySoft.withOpacity(isDark ? 0.3 : 1)
+            ? AppColors.primarySoft.withValues(alpha:  isDark ? 0.3 : 1)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(12.r),
       ),
