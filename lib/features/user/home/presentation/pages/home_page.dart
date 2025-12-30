@@ -1,9 +1,14 @@
 import 'package:booking_app/features/user/profile/presentation/pages/profile_pages.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../../core/constants/app_strings.dart';
+import '../../../../../core/routes/app_routes.dart';
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/widgets/notification_badge.dart';
 import '../../../booking/presentation/pages/my_bookings_page.dart';
+import '../../../notifications/presentation/cubit/notification_cubit.dart';
+import '../../../notifications/presentation/cubit/notification_state.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,7 +20,21 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
 
-  final List<Widget> _pages = const [MyBookingsPage(), ProfilePage()];
+  final List<Widget> _pages = const [
+    MyBookingsPage(),
+    ProfilePage(),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Load notifications when home page is initialized
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<NotificationCubit>().loadNotifications();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,6 +42,27 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       body: IndexedStack(index: _currentIndex, children: _pages),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () async {
+          await Navigator.pushNamed(context, AppRoutes.notifications);
+          // Refresh notifications when returning from notifications page
+          if (mounted) {
+            context.read<NotificationCubit>().loadNotifications();
+          }
+        },
+        child: BlocBuilder<NotificationCubit, NotificationState>(
+          builder: (context, state) {
+            int unreadCount = 0;
+            if (state is NotificationLoaded) {
+              unreadCount = state.unreadCount;
+            }
+            return NotificationBadge(
+              count: unreadCount,
+              child: const Icon(Icons.notifications_outlined),
+            );
+          },
+        ),
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: isDark ? AppColors.surfaceDark : AppColors.surface,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -20,10 +21,46 @@ class AdminUsersPage extends StatefulWidget {
 }
 
 class _AdminUsersPageState extends State<AdminUsersPage> {
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounceTimer;
+  List<AdminUserEntity> _allUsers = [];
+  List<AdminUserEntity> _filteredUsers = [];
+
   @override
   void initState() {
     super.initState();
     context.read<AdminUserCubit>().loadAllUsers();
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _filterUsersLocally();
+    });
+  }
+
+  void _filterUsersLocally() {
+    setState(() {
+      if (_searchController.text.trim().isEmpty) {
+        _filteredUsers = List.from(_allUsers);
+      } else {
+        final searchLower = _searchController.text.trim().toLowerCase();
+        _filteredUsers = _allUsers.where((user) {
+          return user.fullName.toLowerCase().contains(searchLower) ||
+              user.email.toLowerCase().contains(searchLower) ||
+              user.phoneNumber.contains(searchLower) ||
+              user.role.toLowerCase().contains(searchLower);
+        }).toList();
+      }
+    });
   }
 
   @override
@@ -40,73 +77,125 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
           ),
         ],
       ),
-      body: BlocConsumer<AdminUserCubit, AdminUserState>(
-        listener: (context, state) {
-          if (state is AdminUserCreated) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(AppStrings.userCreatedSuccess),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          } else if (state is AdminUserUpdated) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(AppStrings.userUpdatedSuccess),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          } else if (state is AdminUserDeleted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(AppStrings.userDeletedSuccess),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          } else if (state is AdminUserError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.error,
-              ),
-            );
-          }
-        },
-        builder: (context, state) {
-          if (state is AdminUserLoading) {
-            return _buildSkeletonLoading();
-          }
-
-          if (state is AdminUserError) {
-            return ErrorStateWidget(
-              message: state.message,
-              onRetry: () {
-                context.read<AdminUserCubit>().loadAllUsers();
+      body: Column(
+        children: [
+          _buildSearchBar(),
+          Expanded(
+            child: BlocConsumer<AdminUserCubit, AdminUserState>(
+              listener: (context, state) {
+                if (state is AdminUserLoaded) {
+                  setState(() {
+                    _allUsers = List.from(state.users);
+                  });
+                  _filterUsersLocally();
+                } else if (state is AdminUserCreated) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppStrings.userCreatedSuccess),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                } else if (state is AdminUserUpdated) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppStrings.userUpdatedSuccess),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                } else if (state is AdminUserDeleted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppStrings.userDeletedSuccess),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                } else if (state is AdminUserError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(state.message),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               },
-            );
-          }
+              builder: (context, state) {
+                if (state is AdminUserLoading) {
+                  return _buildSkeletonLoading();
+                }
 
-          if (state is AdminUserLoaded) {
-            if (state.users.isEmpty) {
-              return EmptyStateWidget(
-                icon: Icons.people_outlined,
-                title: AppStrings.noUsersYet,
-                description: 'ابدأ بإضافة مستخدم جديد',
-                actionText: AppStrings.addUser,
-                onAction: () => _showAddEditUserBottomSheet(context),
-              );
-            }
+                if (state is AdminUserError) {
+                  return ErrorStateWidget(
+                    message: state.message,
+                    onRetry: () {
+                      context.read<AdminUserCubit>().loadAllUsers();
+                    },
+                  );
+                }
 
-            return _buildUsersList(state.users);
-          }
+                if (state is AdminUserLoaded) {
+                  if (_allUsers.isEmpty && state.users.isNotEmpty) {
+                    _allUsers = List.from(state.users);
+                    _filteredUsers = List.from(state.users);
+                  }
 
-          return const SizedBox.shrink();
-        },
+                  if (_filteredUsers.isEmpty) {
+                    return EmptyStateWidget(
+                      icon: Icons.people_outlined,
+                      title: AppStrings.noUsersYet,
+                      description: 'ابدأ بإضافة مستخدم جديد',
+                      actionText: AppStrings.addUser,
+                      onAction: () => _showAddEditUserBottomSheet(context),
+                    );
+                  }
+
+                  return _buildUsersList(_filteredUsers);
+                }
+
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddEditUserBottomSheet(context),
         icon: const Icon(Icons.add_rounded),
         label: Text(AppStrings.addUser),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar() {
+    return Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: 'البحث بالاسم أو البريد الإلكتروني أو رقم الهاتف',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear_rounded),
+                  onPressed: () {
+                    _searchController.clear();
+                    _filterUsersLocally();
+                  },
+                )
+              : null,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+        ),
       ),
     );
   }
@@ -122,7 +211,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
   Widget _buildUsersList(List<AdminUserEntity> users) {
     return RefreshIndicator(
       onRefresh: () async {
-        context.read<AdminUserCubit>().loadAllUsers();
+        await context.read<AdminUserCubit>().loadAllUsers();
       },
       child: ListView.builder(
         padding: EdgeInsets.symmetric(vertical: 8.h),

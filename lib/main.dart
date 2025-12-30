@@ -268,8 +268,19 @@ import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/cubit/auth_cubit.dart';
 
 import 'features/user/booking/data/datasources/booking_remote_datasource.dart';
+import 'features/user/booking/data/datasources/user_service_datasource.dart';
+import 'features/user/booking/data/repositories/user_service_repository_impl.dart';
+import 'features/user/booking/domain/repositories/user_service_repository.dart';
+import 'features/user/booking/presentation/cubit/user_service_cubit.dart';
 
 import 'features/user/booking/presentation/cubit/booking_cubit.dart';
+
+import 'features/user/notifications/data/datasources/notification_remote_datasource.dart';
+import 'features/user/notifications/data/datasources/booking_reminder_remote_datasource.dart';
+import 'features/user/notifications/data/repositories/notification_repository_impl.dart';
+import 'features/user/notifications/data/repositories/booking_reminder_repository_impl.dart';
+import 'features/user/notifications/presentation/cubit/notification_cubit.dart';
+import 'features/user/notifications/presentation/cubit/reminder_cubit.dart';
 
 import 'features/admin/data/dataresourse/admin_booking_datasource.dart';
 import 'features/admin/data/dataresourse/service_datasource.dart';
@@ -445,6 +456,10 @@ void main() async {
   final bookingRepository = BookingRepositoryImpl(
     BookingRemoteDataSourceImpl(dioClient),
   );
+
+  final userServiceRepository = UserServiceRepositoryImpl(
+    UserServiceDataSourceImpl(dioClient),
+  );
   
   // Admin Repositories
   final adminBookingRepository = AdminBookingRepositoryImpl(
@@ -466,6 +481,7 @@ void main() async {
       adminBookingRepository: adminBookingRepository,
       adminServiceRepository: adminServiceRepository,
       adminUserRepository: adminUserRepository,
+      userServiceRepository: userServiceRepository,
       prefs: prefs,
     ),
   );
@@ -477,6 +493,7 @@ class BookingApp extends StatelessWidget {
   final AdminBookingRepositoryImpl adminBookingRepository;
   final ServiceRepositoryImpl adminServiceRepository;
   final AdminUserRepositoryImpl adminUserRepository;
+  final UserServiceRepository userServiceRepository;
   final SharedPreferences prefs;
 
   const BookingApp({
@@ -486,14 +503,23 @@ class BookingApp extends StatelessWidget {
     required this.adminBookingRepository,
     required this.adminServiceRepository,
     required this.adminUserRepository,
+    required this.userServiceRepository,
     required this.prefs,
   });
 
   @override
   Widget build(BuildContext context) {
+    // Create notification repositories here since we have prefs
+    final dioClient = DioClient(prefs);
+    final notificationRepository = NotificationRepositoryImpl(
+      NotificationRemoteDataSourceImpl(dioClient),
+    );
+    final reminderRepository = BookingReminderRepositoryImpl(
+      BookingReminderRemoteDataSourceImpl(dioClient),
+    );
+    
     return MultiBlocProvider(
       providers: [
-        // ⭐ المهم جداً: ThemeCubit لازم يكون في الأول
         BlocProvider<ThemeCubit>(
           create: (context) => ThemeCubit(prefs),
         ),
@@ -511,6 +537,15 @@ class BookingApp extends StatelessWidget {
         ),
         BlocProvider<AdminUserCubit>(
           create: (context) => AdminUserCubit(adminUserRepository),
+        ),
+        BlocProvider<UserServiceCubit>(
+          create: (context) => UserServiceCubit(userServiceRepository),
+        ),
+        BlocProvider<NotificationCubit>(
+          create: (context) => NotificationCubit(notificationRepository),
+        ),
+        BlocProvider<ReminderCubit>(
+          create: (context) => ReminderCubit(reminderRepository),
         ),
       ],
       child: BlocBuilder<ThemeCubit, ThemeMode>(

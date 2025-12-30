@@ -53,6 +53,7 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> logout() async {
     await _repository.logout();
+    // Clear state and emit unauthenticated
     emit(AuthUnauthenticated());
   }
 }

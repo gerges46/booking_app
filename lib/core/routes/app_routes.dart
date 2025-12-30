@@ -3,6 +3,8 @@ import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/admin/presentation/pages/admin_home_page.dart';
 import '../../features/user/booking/presentation/pages/my_bookings_page.dart';
 import '../../features/user/home/presentation/pages/home_page.dart';
+import '../../features/user/notifications/presentation/pages/notifications_page.dart';
+import '../../features/user/notifications/presentation/pages/reminders_page.dart';
 
 class AppRoutes {
   // Auth Routes
@@ -17,6 +19,8 @@ class AppRoutes {
   static const String createBooking = '/create-booking';
   static const String editBooking = '/edit-booking';
   static const String profile = '/profile';
+  static const String notifications = '/notifications';
+  static const String reminders = '/reminders';
 
   // Admin Routes
   static const String adminHome = '/admin-home';
@@ -41,6 +45,12 @@ class AppRoutes {
 
       case adminHome:
         return MaterialPageRoute(builder: (_) => const AdminHomePage());
+
+      case notifications:
+        return MaterialPageRoute(builder: (_) => const NotificationsPage());
+
+      case reminders:
+        return MaterialPageRoute(builder: (_) => const RemindersPage());
 
       default:
         return MaterialPageRoute(

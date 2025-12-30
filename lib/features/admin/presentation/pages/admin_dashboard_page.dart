@@ -1,3 +1,4 @@
+
 import 'package:booking_app/features/admin/presentation/pages/admin_profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,7 +37,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         decoration: BoxDecoration(
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha:  0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 20,
               offset: const Offset(0, -5),
             ),
@@ -84,7 +85,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
       padding: EdgeInsets.all(isActive ? 12.w : 0),
       decoration: isActive
           ? BoxDecoration(
-              color: AppColors.primary.withValues(alpha:  0.1),
+              color: AppColors.primary.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             )
           : null,
@@ -104,6 +105,7 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
     with SingleTickerProviderStateMixin {
   late AnimationController _animationController;
   late List<Animation<double>> _cardAnimations;
+  bool _hasLoadedData = false; // ⭐ علشان نتأكد إن الـ data اتحملت مرة واحدة بس
 
   @override
   void initState() {
@@ -119,22 +121,34 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
         CurvedAnimation(
           parent: _animationController,
           curve: Interval(
-            index * 0.2,
-            0.6 + (index * 0.2),
+            index * 0.15,
+            (0.4 + (index * 0.15)).clamp(0.0, 1.0), // ⭐ تأكد أن end <= 1.0
             curve: Curves.easeOut,
           ),
         ),
       ),
     );
 
-    context.read<AdminBookingCubit>().loadAllBookings();
-    _animationController.forward();
+    // ⭐ استخدم addPostFrameCallback بدل context.read في initState
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_hasLoadedData) {
+        _hasLoadedData = true;
+        context.read<AdminBookingCubit>().loadAllBookings();
+        _animationController.forward();
+      }
+    });
   }
 
   @override
   void dispose() {
     _animationController.dispose();
     super.dispose();
+  }
+
+  void _refreshData() {
+    if (mounted) {
+      context.read<AdminBookingCubit>().loadAllBookings();
+    }
   }
 
   @override
@@ -145,14 +159,27 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () {
-              context.read<AdminBookingCubit>().loadAllBookings();
-            },
+            onPressed: _refreshData,
           ),
         ],
       ),
       body: BlocBuilder<AdminBookingCubit, AdminBookingState>(
+        // ⭐ أضف buildWhen علشان متعملش rebuild زيادة
+        buildWhen: (previous, current) {
+          // لو الـ state type نفسه، متعملش rebuild
+          if (previous.runtimeType == current.runtimeType) {
+            // بس لو كان loaded وفي data جديدة، اعمل rebuild
+            if (current is AdminBookingLoaded && previous is AdminBookingLoaded) {
+              return current.totalBookings != previous.totalBookings ||
+                     current.pendingBookings != previous.pendingBookings;
+            }
+            return false;
+          }
+          return true;
+        },
         builder: (context, state) {
+          print('📊 Dashboard State: ${state.runtimeType}');
+
           if (state is AdminBookingLoading) {
             return _buildSkeletonLoading();
           }
@@ -160,9 +187,7 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
           if (state is AdminBookingError) {
             return ErrorStateWidget(
               message: state.message,
-              onRetry: () {
-                context.read<AdminBookingCubit>().loadAllBookings();
-              },
+              onRetry: _refreshData,
             );
           }
 
@@ -197,10 +222,14 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
   ) {
     return RefreshIndicator(
       onRefresh: () async {
-        context.read<AdminBookingCubit>().loadAllBookings();
+        _refreshData();
+        // انتظر شوية علشان الـ animation
+        await Future.delayed(const Duration(milliseconds: 500));
       },
       child: ListView(
         padding: EdgeInsets.all(16.w),
+        shrinkWrap: true,
+        physics: const AlwaysScrollableScrollPhysics(),
         children: [
           _buildStatCard(
             context,
@@ -271,7 +300,10 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [color.withValues(alpha: 0.1), color.withValues(alpha: 0.05)],
+                colors: [
+                  color.withValues(alpha: 0.1),
+                  color.withValues(alpha: 0.05)
+                ],
               ),
             ),
             child: Row(
@@ -280,7 +312,7 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
                   width: 60.w,
                   height: 60.h,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha:  0.2),
+                    color: color.withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(icon, color: color, size: 30.sp),
@@ -302,11 +334,11 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
                         builder: (context, animatedValue, child) {
                           return Text(
                             NumberFormat('#,###').format(animatedValue),
-                            style: Theme.of(context).textTheme.headlineMedium
-                                ?.copyWith(
-                                  color: color,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                      color: color,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                           );
                         },
                       ),
@@ -344,7 +376,11 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const AdminBookingsPage(),
+                          // ⭐ استخدم BlocProvider.value علشان تشارك الـ Cubit
+                          builder: (_) => BlocProvider.value(
+                            value: context.read<AdminBookingCubit>(),
+                            child: const AdminBookingsPage(),
+                          ),
                         ),
                       );
                     },
@@ -395,7 +431,8 @@ class _AdminDashboardContentState extends State<AdminDashboardContent>
     required IconData icon,
     required String label,
     required VoidCallback onTap,
-  }) {
+  })
+   {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12.r),

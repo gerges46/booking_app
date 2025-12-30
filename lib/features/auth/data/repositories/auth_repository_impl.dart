@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:booking_app/features/auth/domain/entities/user_entities.dart';
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/api_constants.dart';
 import '../../../../core/network/api_error_handler.dart';
@@ -55,12 +56,28 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> saveUserData(UserEntity user) async {
+    // Save token
     await _prefs.setString(ApiConstants.tokenKey, user.token);
+    debugPrint('✅ Token saved to SharedPreferences: ${user.token.substring(0, 20)}...');
+    
+    // Save role
     await _prefs.setString(ApiConstants.roleKey, user.role);
+    debugPrint('✅ Role saved: ${user.role}');
+    
+    // Save user data
     await _prefs.setString(
       ApiConstants.userKey,
       jsonEncode((user as UserModel).toJson()),
     );
+    debugPrint('✅ User data saved: ${user.email}');
+    
+    // Verify token was saved
+    final savedToken = _prefs.getString(ApiConstants.tokenKey);
+    if (savedToken != null && savedToken.isNotEmpty) {
+      debugPrint('✅ Token verification: Token exists in SharedPreferences');
+    } else {
+      debugPrint('❌ Token verification FAILED: Token not found in SharedPreferences');
+    }
   }
 
   @override

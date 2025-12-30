@@ -609,6 +609,7 @@
 //     );
 //   }
 // }
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -620,8 +621,9 @@ import '../../../../../core/widgets/skeleton_loader.dart';
 import '../../../../../core/widgets/error_state_widget.dart';
 import '../cubit/booking_cubit.dart';
 import '../cubit/booking_state.dart';
-import '../../../../admin/presentation/cubit/admin_service_cubit.dart';
-import '../../../../admin/presentation/cubit/admin_service_state.dart';
+import '../cubit/user_service_cubit.dart';
+import '../cubit/user_service_state.dart';
+
 
 class CreateBookingPage extends StatefulWidget {
   const CreateBookingPage({super.key});
@@ -639,7 +641,12 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
   @override
   void initState() {
     super.initState();
-    context.read<AdminServiceCubit>().loadAllServices();
+    // Load user booking services
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<UserServiceCubit>().loadUserServices();
+      }
+    });
   }
 
   Future<void> _selectDate() async {
@@ -767,10 +774,10 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
                   
                   SizedBox(height: 16.h),
                   
-                  // Service Selection from Admin Services
-                  BlocBuilder<AdminServiceCubit, AdminServiceState>(
+                  // Service Selection from User Booking Services
+                  BlocBuilder<UserServiceCubit, UserServiceState>(
                     builder: (context, serviceState) {
-                      if (serviceState is AdminServiceLoading) {
+                      if (serviceState is UserServiceLoading) {
                         return Column(
                           children: List.generate(
                             3,
@@ -785,38 +792,48 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
                         );
                       }
 
-                      if (serviceState is AdminServiceError) {
+                      if (serviceState is UserServiceError) {
                         return ErrorStateWidget(
                           message: serviceState.message,
                           onRetry: () {
-                            context.read<AdminServiceCubit>().loadAllServices();
+                            context.read<UserServiceCubit>().loadUserServices();
                           },
                         );
                       }
 
-                      if (serviceState is AdminServiceLoaded) {
-                        final activeServices = serviceState.services
-                            .where((s) => s.isActive)
-                            .toList();
+                      if (serviceState is UserServiceLoaded) {
+                        final services = serviceState.services;
 
-                        if (activeServices.isEmpty) {
+                        if (services.isEmpty) {
                           return Center(
                             child: Padding(
                               padding: EdgeInsets.all(32.w),
-                              child: Text(
-                                'لا توجد خدمات متاحة حالياً',
-                                style: Theme.of(context).textTheme.bodyLarge,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.inbox_rounded,
+                                    size: 64.sp,
+                                    color: AppColors.grey,
+                                  ),
+                                  SizedBox(height: 16.h),
+                                  Text(
+                                    'لا توجد خدمات متاحة حالياً',
+                                    style: Theme.of(context).textTheme.bodyLarge,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
                               ),
                             ),
                           );
                         }
 
                         return Column(
-                          children: activeServices.map((service) {
+                          children: services.map((service) {
                             return TweenAnimationBuilder<double>(
                               tween: Tween(begin: 0.0, end: 1.0),
                               duration: Duration(
-                                milliseconds: 300 + (activeServices.indexOf(service) * 100),
+                                milliseconds: 300 + (services.indexOf(service) * 100),
                               ),
                               curve: Curves.easeOut,
                               builder: (context, value, child) {
@@ -844,13 +861,13 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
                                       border: Border.all(
                                         color: _selectedServiceId == service.id
                                             ? AppColors.primary
-                                            : AppColors.border,
+                                            : Theme.of(context).dividerColor,
                                         width: _selectedServiceId == service.id ? 2 : 1,
                                       ),
                                       borderRadius: BorderRadius.circular(12.r),
                                       color: _selectedServiceId == service.id
-                                          ? AppColors.primary.withValues(alpha:  0.05)
-                                          : null,
+                                          ? AppColors.primary.withValues(alpha: 0.1)
+                                          : Theme.of(context).cardColor,
                                     ),
                                     child: Row(
                                       children: [
@@ -873,43 +890,20 @@ class _CreateBookingPageState extends State<CreateBookingPage> {
                                         ),
                                         SizedBox(width: 16.w),
                                         Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                service.name,
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .titleLarge
-                                                    ?.copyWith(
-                                                      color: _selectedServiceId == service.id
-                                                          ? AppColors.primary
-                                                          : AppColors.textPrimary,
-                                                    ),
-                                              ),
-                                              if (service.description.isNotEmpty) ...[
-                                                SizedBox(height: 4.h),
-                                                Text(
-                                                  service.description,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
+                                          child: Text(
+                                            service.name,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleLarge
+                                                ?.copyWith(
+                                                  color: _selectedServiceId == service.id
+                                                      ? AppColors.primary
+                                                      : Theme.of(context).textTheme.titleLarge?.color,
+                                                  fontWeight: _selectedServiceId == service.id
+                                                      ? FontWeight.bold
+                                                      : FontWeight.w500,
                                                 ),
-                                              ],
-                                            ],
                                           ),
-                                        ),
-                                        Text(
-                                          '${service.price.toStringAsFixed(2)} ر.س',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                color: AppColors.primary,
-                                                fontWeight: FontWeight.bold,
-                                              ),
                                         ),
                                       ],
                                     ),

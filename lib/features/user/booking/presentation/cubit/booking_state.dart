@@ -87,30 +87,50 @@ class BookingUpdateSuccess extends BookingState {
 class BookingListLoaded extends BookingState {
   final List<BookingEntity> bookings;
   final bool isRefreshing;
+  final bool isLoadingMore;
   final bool hasMoreData;
   final int currentPage;
+  final int totalPages;
+  final int totalCount;
 
-  const BookingListLoaded(
-    this.bookings, {
+  const BookingListLoaded({
+    required this.bookings,
     this.isRefreshing = false,
+    this.isLoadingMore = false,
     this.hasMoreData = true,
     this.currentPage = 1,
+    this.totalPages = 1,
+    this.totalCount = 0,
   });
 
   @override
-  List<Object?> get props => [bookings, isRefreshing, hasMoreData, currentPage];
+  List<Object?> get props => [
+        bookings,
+        isRefreshing,
+        isLoadingMore,
+        hasMoreData,
+        currentPage,
+        totalPages,
+        totalCount,
+      ];
   
   BookingListLoaded copyWith({
     List<BookingEntity>? bookings,
     bool? isRefreshing,
+    bool? isLoadingMore,
     bool? hasMoreData,
     int? currentPage,
+    int? totalPages,
+    int? totalCount,
   }) {
     return BookingListLoaded(
-      bookings ?? this.bookings,
+      bookings: bookings ?? this.bookings,
       isRefreshing: isRefreshing ?? this.isRefreshing,
+      isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMoreData: hasMoreData ?? this.hasMoreData,
       currentPage: currentPage ?? this.currentPage,
+      totalPages: totalPages ?? this.totalPages,
+      totalCount: totalCount ?? this.totalCount,
     );
   }
 }

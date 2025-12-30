@@ -231,4 +231,36 @@ class AppStrings {
   static const String userInfo = 'معلومات المستخدم';
   static const String enabled = 'مفعل';
   static const String disabled = 'غير مفعل';
+  
+  // Notifications
+  static const String notifications = 'الإشعارات';
+  static const String noNotificationsYet = 'لا توجد إشعارات بعد';
+  static const String noNotificationsDescription = 'ستظهر الإشعارات هنا عند توفرها';
+  static const String markAllAsRead = 'تحديد الكل كمقروء';
+  static const String markAsRead = 'تحديد كمقروء';
+  static const String deleteAll = 'حذف الكل';
+  static const String deleteNotification = 'حذف الإشعار';
+  static const String deleteNotificationConfirm = 'هل تريد حذف هذا الإشعار؟';
+  static const String deleteAllNotificationsConfirm = 'هل تريد حذف جميع الإشعارات؟';
+  static const String notificationDeletedSuccess = 'تم حذف الإشعار بنجاح';
+  static const String allNotificationsDeletedSuccess = 'تم حذف جميع الإشعارات بنجاح';
+  static const String notificationMarkedAsRead = 'تم تحديد الإشعار كمقروء';
+  static const String allNotificationsMarkedAsRead = 'تم تحديد جميع الإشعارات كمقروء';
+  static const String unreadNotifications = 'إشعارات غير مقروءة';
+  static const String readNotifications = 'إشعارات مقروءة';
+  static const String newNotification = 'إشعار جديد';
+  
+  // Reminders
+  static const String reminders = 'التذكيرات';
+  static const String upcomingReminders = 'التذكيرات القادمة';
+  static const String noRemindersYet = 'لا توجد تذكيرات قادمة';
+  static const String noRemindersDescription = 'ستظهر التذكيرات للحجوزات القادمة هنا';
+  static const String reminder = 'تذكير';
+  static const String bookingReminder = 'تذكير بالحجز';
+  static const String upcomingBooking = 'حجز قادم';
+  static const String daysUntilBooking = 'أيام حتى الحجز';
+  static const String hoursUntilBooking = 'ساعات حتى الحجز';
+  static const String minutesUntilBooking = 'دقائق حتى الحجز';
+  static const String today = 'اليوم';
+  static const String tomorrow = 'غداً';
 }

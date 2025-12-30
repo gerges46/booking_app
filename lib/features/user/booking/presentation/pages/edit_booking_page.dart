@@ -6,9 +6,13 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
 import '../../../../../core/constants/app_strings.dart';
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/widgets/skeleton_loader.dart';
+import '../../../../../core/widgets/error_state_widget.dart';
 
 import '../cubit/booking_cubit.dart';
 import '../cubit/booking_state.dart';
+import '../cubit/user_service_cubit.dart';
+import '../cubit/user_service_state.dart';
 
 class EditBookingPage extends StatefulWidget {
   final BookingEntity booking;
@@ -26,27 +30,31 @@ class _EditBookingPageState extends State<EditBookingPage> {
   final _formKey = GlobalKey<FormState>();
   late DateTime _selectedDate;
   late TimeOfDay _selectedTime;
-  late int _selectedServiceId;
-
-  final List<Map<String, dynamic>> _services = [
-    {'id': 1, 'name': 'حجز قاعة', 'icon': Icons.meeting_room_rounded},
-    {'id': 2, 'name': 'حجز استشارة', 'icon': Icons.psychology_rounded},
-    {'id': 3, 'name': 'حجز خدمة', 'icon': Icons.room_service_rounded},
-  ];
+  int? _selectedServiceId;
 
   @override
   void initState() {
     super.initState();
     _selectedDate = widget.booking.bookingDate;
     _selectedTime = TimeOfDay.fromDateTime(widget.booking.bookingDate);
-    _selectedServiceId = 1; // Default since we don't have serviceId in entity
+    // Load user services
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<UserServiceCubit>().loadUserServices();
+      }
+    });
   }
 
   Future<void> _selectDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    // Use the earlier date between today and the original booking date
+    final firstDate = _selectedDate.isBefore(today) ? _selectedDate : today;
+    
     final date = await showDatePicker(
       context: context,
       initialDate: _selectedDate,
-      firstDate: DateTime.now(),
+      firstDate: firstDate,
       lastDate: DateTime.now().add(const Duration(days: 365)),
       builder: (context, child) {
         return Theme(
@@ -92,6 +100,16 @@ class _EditBookingPageState extends State<EditBookingPage> {
 
   void _updateBooking() {
     if (_formKey.currentState!.validate()) {
+      if (_selectedServiceId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('الرجاء اختيار الخدمة'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+        return;
+      }
+
       final bookingDateTime = DateTime(
         _selectedDate.year,
         _selectedDate.month,
@@ -102,7 +120,7 @@ class _EditBookingPageState extends State<EditBookingPage> {
 
       context.read<BookingCubit>().updateBooking(
             id: widget.booking.id,
-            serviceId: _selectedServiceId,
+            serviceId: _selectedServiceId!,
             bookingDate: bookingDateTime,
           );
     }
@@ -175,66 +193,161 @@ class _EditBookingPageState extends State<EditBookingPage> {
 
                   SizedBox(height: 16.h),
 
-                  // Service Selection
-                  ...List.generate(_services.length, (index) {
-                    final service = _services[index];
-                    return Padding(
-                      padding: EdgeInsets.only(bottom: 12.h),
-                      child: InkWell(
-                        onTap: () {
-                          setState(() {
-                            _selectedServiceId = service['id'];
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(12.r),
-                        child: Container(
-                          padding: EdgeInsets.all(16.w),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: _selectedServiceId == service['id']
-                                  ? AppColors.primary
-                                  : AppColors.border,
-                              width: _selectedServiceId == service['id'] ? 2 : 1,
+                  // Service Selection from User Booking Services
+                  BlocBuilder<UserServiceCubit, UserServiceState>(
+                    builder: (context, serviceState) {
+                      if (serviceState is UserServiceLoading) {
+                        return Column(
+                          children: List.generate(
+                            3,
+                            (index) => Padding(
+                              padding: EdgeInsets.only(bottom: 12.h),
+                              child: SkeletonLoader(
+                                width: double.infinity,
+                                height: 80.h,
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(12.r),
-                            color: _selectedServiceId == service['id']
-                                ? AppColors.primary.withValues(alpha:  0.05)
-                                : null,
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 48.w,
-                                height: 48.h,
-                                decoration: BoxDecoration(
-                                  color: _selectedServiceId == service['id']
-                                      ? AppColors.primary
-                                      : AppColors.greyLight,
+                        );
+                      }
+
+                      if (serviceState is UserServiceError) {
+                        return ErrorStateWidget(
+                          message: serviceState.message,
+                          onRetry: () {
+                            context.read<UserServiceCubit>().loadUserServices();
+                          },
+                        );
+                      }
+
+                      if (serviceState is UserServiceLoaded) {
+                        final services = serviceState.services;
+
+                        if (services.isEmpty) {
+                          return Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(32.w),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.inbox_rounded,
+                                    size: 64.sp,
+                                    color: AppColors.grey,
+                                  ),
+                                  SizedBox(height: 16.h),
+                                  Text(
+                                    'لا توجد خدمات متاحة حالياً',
+                                    style: Theme.of(context).textTheme.bodyLarge,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
+
+                        // Set default selected service if not set
+                        if (_selectedServiceId == null && services.isNotEmpty) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) {
+                              setState(() {
+                                _selectedServiceId = services.first.id;
+                              });
+                            }
+                          });
+                        }
+
+                        return Column(
+                          children: services.map((service) {
+                            return TweenAnimationBuilder<double>(
+                              tween: Tween(begin: 0.0, end: 1.0),
+                              duration: Duration(
+                                milliseconds: 300 + (services.indexOf(service) * 100),
+                              ),
+                              curve: Curves.easeOut,
+                              builder: (context, value, child) {
+                                return Opacity(
+                                  opacity: value,
+                                  child: Transform.translate(
+                                    offset: Offset(0, 20 * (1 - value)),
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: Padding(
+                                padding: EdgeInsets.only(bottom: 12.h),
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedServiceId = service.id;
+                                    });
+                                  },
                                   borderRadius: BorderRadius.circular(12.r),
-                                ),
-                                child: Icon(
-                                  service['icon'],
-                                  color: _selectedServiceId == service['id']
-                                      ? AppColors.white
-                                      : AppColors.greyDark,
-                                  size: 24.sp,
-                                ),
-                              ),
-                              SizedBox(width: 16.w),
-                              Text(
-                                service['name'],
-                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                      color: _selectedServiceId == service['id']
-                                          ? AppColors.primary
-                                          : AppColors.textPrimary,
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: EdgeInsets.all(16.w),
+                                    decoration: BoxDecoration(
+                                      border: Border.all(
+                                        color: _selectedServiceId == service.id
+                                            ? AppColors.primary
+                                            : Theme.of(context).dividerColor,
+                                        width: _selectedServiceId == service.id ? 2 : 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12.r),
+                                      color: _selectedServiceId == service.id
+                                          ? AppColors.primary.withValues(alpha: 0.1)
+                                          : Theme.of(context).cardColor,
                                     ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 48.w,
+                                          height: 48.h,
+                                          decoration: BoxDecoration(
+                                            color: _selectedServiceId == service.id
+                                                ? AppColors.primary
+                                                : AppColors.greyLight,
+                                            borderRadius: BorderRadius.circular(12.r),
+                                          ),
+                                          child: Icon(
+                                            Icons.business_rounded,
+                                            color: _selectedServiceId == service.id
+                                                ? AppColors.white
+                                                : AppColors.greyDark,
+                                            size: 24.sp,
+                                          ),
+                                        ),
+                                        SizedBox(width: 16.w),
+                                        Expanded(
+                                          child: Text(
+                                            service.name,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleLarge
+                                                ?.copyWith(
+                                                  color: _selectedServiceId == service.id
+                                                      ? AppColors.primary
+                                                      : Theme.of(context).textTheme.titleLarge?.color,
+                                                  fontWeight: _selectedServiceId == service.id
+                                                      ? FontWeight.bold
+                                                      : FontWeight.w500,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
+                            );
+                          }).toList(),
+                        );
+                      }
+
+                      return const SizedBox.shrink();
+                    },
+                  ),
 
                   SizedBox(height: 24.h),
 

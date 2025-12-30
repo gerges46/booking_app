@@ -5,6 +5,7 @@ import '../../../../core/constants/app_strings.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
+import '../../../auth/presentation/pages/login_page.dart';
 import 'admin_dashboard_page.dart';
 import 'admin_bookings_page.dart';
 import 'admin_services_page.dart';
@@ -135,6 +136,11 @@ class _AdminHomePageState extends State<AdminHomePage> {
                 if (confirmed == true) {
                   if (context.mounted) {
                     context.read<AuthCubit>().logout();
+                    // Navigate to login and clear all routes
+                    Navigator.of(context).pushAndRemoveUntil(
+                      MaterialPageRoute(builder: (_) => const LoginPage()),
+                      (route) => false,
+                    );
                   }
                 }
               },

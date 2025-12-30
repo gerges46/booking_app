@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:pretty_dio_logger/pretty_dio_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/api_constants.dart';
@@ -21,6 +22,22 @@ class DioClient {
     );
 
     _dio.interceptors.addAll([
+      // ⭐ Token interceptor MUST be BEFORE PrettyDioLogger
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final token = _prefs.getString(ApiConstants.tokenKey);
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+            debugPrint('🔐 Token added to request: ${token.substring(0, 20)}...');
+          } else {
+            debugPrint('⚠️ No token found in SharedPreferences');
+          }
+          return handler.next(options);
+        },
+        onError: (error, handler) {
+          return handler.next(error);
+        },
+      ),
       PrettyDioLogger(
         requestHeader: true,
         requestBody: true,
@@ -28,18 +45,6 @@ class DioClient {
         responseHeader: false,
         error: true,
         compact: true,
-      ),
-      InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          final token = _prefs.getString(ApiConstants.tokenKey);
-          if (token != null) {
-            options.headers['Authorization'] = 'Bearer $token';
-          }
-          return handler.next(options);
-        },
-        onError: (error, handler) {
-          return handler.next(error);
-        },
       ),
     ]);
   }

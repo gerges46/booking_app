@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -20,10 +21,45 @@ class AdminServicesPage extends StatefulWidget {
 }
 
 class _AdminServicesPageState extends State<AdminServicesPage> {
+  final TextEditingController _searchController = TextEditingController();
+  Timer? _debounceTimer;
+  List<ServiceEntity> _allServices = [];
+  List<ServiceEntity> _filteredServices = [];
+
   @override
   void initState() {
     super.initState();
     context.read<AdminServiceCubit>().loadAllServices();
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged() {
+    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+      _filterServicesLocally();
+    });
+  }
+
+  void _filterServicesLocally() {
+    setState(() {
+      if (_searchController.text.trim().isEmpty) {
+        _filteredServices = List.from(_allServices);
+      } else {
+        final searchLower = _searchController.text.trim().toLowerCase();
+        _filteredServices = _allServices.where((service) {
+          return service.name.toLowerCase().contains(searchLower) ||
+              service.description.toLowerCase().contains(searchLower) ||
+              service.price.toString().contains(searchLower);
+        }).toList();
+      }
+    });
   }
 
   @override
@@ -40,73 +76,125 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
           ),
         ],
       ),
-      body: BlocConsumer<AdminServiceCubit, AdminServiceState>(
-        listener: (context, state) {
-          if (state is AdminServiceCreated) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(AppStrings.serviceCreatedSuccess),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          } else if (state is AdminServiceUpdated) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(AppStrings.serviceUpdatedSuccess),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          } else if (state is AdminServiceDeleted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(AppStrings.serviceDeletedSuccess),
-                backgroundColor: AppColors.success,
-              ),
-            );
-          } else if (state is AdminServiceError) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.message),
-                backgroundColor: AppColors.error,
-              ),
-            );
-          }
-        },
-        builder: (context, state) {
-          if (state is AdminServiceLoading) {
-            return _buildSkeletonLoading();
-          }
-
-          if (state is AdminServiceError) {
-            return ErrorStateWidget(
-              message: state.message,
-              onRetry: () {
-                context.read<AdminServiceCubit>().loadAllServices();
+      body: Column(
+        children: [
+          buildSearchBar(),
+          Expanded(
+            child: BlocConsumer<AdminServiceCubit, AdminServiceState>(
+              listener: (context, state) {
+                if (state is AdminServiceLoaded) {
+                  setState(() {
+                    _allServices = List.from(state.services);
+                  });
+                  _filterServicesLocally();
+                } else if (state is AdminServiceCreated) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppStrings.serviceCreatedSuccess),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                } else if (state is AdminServiceUpdated) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppStrings.serviceUpdatedSuccess),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                } else if (state is AdminServiceDeleted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(AppStrings.serviceDeletedSuccess),
+                      backgroundColor: AppColors.success,
+                    ),
+                  );
+                } else if (state is AdminServiceError) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(state.message),
+                      backgroundColor: AppColors.error,
+                    ),
+                  );
+                }
               },
-            );
-          }
+              builder: (context, state) {
+                if (state is AdminServiceLoading) {
+                  return _buildSkeletonLoading();
+                }
 
-          if (state is AdminServiceLoaded) {
-            if (state.services.isEmpty) {
-              return EmptyStateWidget(
-                icon: Icons.business_outlined,
-                title: AppStrings.noServicesYet,
-                description: 'ابدأ بإضافة خدمة جديدة',
-                actionText: AppStrings.addService,
-                onAction: () => _showAddEditServiceBottomSheet(context),
-              );
-            }
+                if (state is AdminServiceError) {
+                  return ErrorStateWidget(
+                    message: state.message,
+                    onRetry: () {
+                      context.read<AdminServiceCubit>().loadAllServices();
+                    },
+                  );
+                }
 
-            return _buildServicesList(state.services);
-          }
+                if (state is AdminServiceLoaded) {
+                  if (_allServices.isEmpty && state.services.isNotEmpty) {
+                    _allServices = List.from(state.services);
+                    _filteredServices = List.from(state.services);
+                  }
 
-          return const SizedBox.shrink();
-        },
+                  if (_filteredServices.isEmpty) {
+                    return EmptyStateWidget(
+                      icon: Icons.business_outlined,
+                      title: AppStrings.noServicesYet,
+                      description: 'ابدأ بإضافة خدمة جديدة',
+                      actionText: AppStrings.addService,
+                      onAction: () => _showAddEditServiceBottomSheet(context),
+                    );
+                  }
+
+                  return _buildServicesList(_filteredServices);
+                }
+
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddEditServiceBottomSheet(context),
         icon: const Icon(Icons.add_rounded),
         label: Text(AppStrings.addService),
+      ),
+    );
+  }
+
+  Widget buildSearchBar() {
+    return Container(
+      padding: EdgeInsets.all(16.w),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: TextField(
+        controller: _searchController,
+        decoration: InputDecoration(
+          hintText: 'البحث بالاسم أو الوصف أو السعر',
+          prefixIcon: const Icon(Icons.search_rounded),
+          suffixIcon: _searchController.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.clear_rounded),
+                  onPressed: () {
+                    _searchController.clear();
+                    _filterServicesLocally();
+                  },
+                )
+              : null,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12.r),
+          ),
+        ),
       ),
     );
   }
@@ -122,7 +210,7 @@ class _AdminServicesPageState extends State<AdminServicesPage> {
   Widget _buildServicesList(List<ServiceEntity> services) {
     return RefreshIndicator(
       onRefresh: () async {
-        context.read<AdminServiceCubit>().loadAllServices();
+        await context.read<AdminServiceCubit>().loadAllServices();
       },
       child: ListView.builder(
         padding: EdgeInsets.symmetric(vertical: 8.h),

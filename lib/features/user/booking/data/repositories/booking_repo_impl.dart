@@ -54,12 +54,14 @@
 //     }
 //   }
 // }
+
 import 'package:booking_app/features/user/booking/domain/entities/booking_entities.dart';
 import 'package:booking_app/features/user/booking/domain/repositories/booking_repo.dart';
 import 'package:dartz/dartz.dart';
 import '../../../../../core/network/api_error_handler.dart';
 
 import '../datasources/booking_remote_datasource.dart';
+import '../models/booking_model.dart';
 
 class BookingRepositoryImpl implements BookingRepository {
   final BookingRemoteDataSource _remoteDataSource;
@@ -87,6 +89,31 @@ class BookingRepositoryImpl implements BookingRepository {
     try {
       final bookings = await _remoteDataSource.getUserBookings();
       return Right(bookings);
+    } catch (e) {
+      return Left(ApiErrorHandler.getMessage(e));
+    }
+  }
+
+  @override
+  Future<Either<String, PaginatedBookingsResult>> getUserBookingsPaginated({
+    required int pageNumber,
+    required int pageSize,
+  }) async {
+    try {
+      final paginatedResponse = await _remoteDataSource.getUserBookingsPaginated(
+        pageNumber: pageNumber,
+        pageSize: pageSize,
+      );
+      
+      // BookingModel extends BookingEntity, so we can use it directly
+      final bookings = paginatedResponse.data.cast<BookingEntity>().toList();
+      
+      return Right(PaginatedBookingsResult(
+        bookings: bookings,
+        pageNumber: paginatedResponse.pageNumber,
+        totalPages: paginatedResponse.totalPages,
+        totalCount: paginatedResponse.totalCount,
+      ));
     } catch (e) {
       return Left(ApiErrorHandler.getMessage(e));
     }

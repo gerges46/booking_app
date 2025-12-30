@@ -74,18 +74,30 @@ class _LoginPageState extends State<LoginPage>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
+      backgroundColor: isDark ? AppColors.backgroundDark : AppColors.background,
       body: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [
-              AppColors.primary.withValues(alpha:  0.1),
-              AppColors.secondary.withValues(alpha:  0.05),
-              Colors.transparent,
-            ],
-          ),
+          gradient: isDark
+              ? LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    AppColors.primaryDark.withValues(alpha: 0.15),
+                    AppColors.primary.withValues(alpha: 0.1),
+                    Colors.transparent,
+                  ],
+                )
+              : LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [
+                    AppColors.primary.withValues(alpha: 0.1),
+                    AppColors.secondary.withValues(alpha: 0.05),
+                    Colors.transparent,
+                  ],
+                ),
         ),
         child: SafeArea(
           child: BlocConsumer<AuthCubit, AuthState>(
@@ -103,15 +115,45 @@ class _LoginPageState extends State<LoginPage>
                 );
               } else if (state is AuthAuthenticated) {
                 // Navigate based on user role
+                final role = state.user.role.trim().toLowerCase();
+                debugPrint(
+                  '🔐 User Role: "${state.user.role}" -> Normalized: "$role"',
+                );
+
                 Widget destination;
-                if (state.user.role.trim().toLowerCase() == 'Admin') {
+                if (role == 'admin') {
+                  debugPrint('✅ Navigating to Admin Dashboard');
                   destination = const AdminDashboardPage();
                 } else {
+                  debugPrint('✅ Navigating to User Home');
                   destination = const HomePage();
                 }
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(builder: (_) => destination),
+                  PageRouteBuilder(
+                    pageBuilder: (context, animation, secondaryAnimation) =>
+                        destination,
+                    transitionsBuilder:
+                        (context, animation, secondaryAnimation, child) {
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position:
+                                  Tween<Offset>(
+                                    begin: const Offset(0.0, 0.1),
+                                    end: Offset.zero,
+                                  ).animate(
+                                    CurvedAnimation(
+                                      parent: animation,
+                                      curve: Curves.easeOutCubic,
+                                    ),
+                                  ),
+                              child: child,
+                            ),
+                          );
+                        },
+                    transitionDuration: const Duration(milliseconds: 300),
+                  ),
                 );
               }
             },
@@ -144,14 +186,16 @@ class _LoginPageState extends State<LoginPage>
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.3),
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   blurRadius: 20,
                                   spreadRadius: 5,
                                 ),
                               ],
                             ),
                             child: Icon(
-                              Icons.event_note_rounded,
+                              Icons.event_available_rounded,
                               size: 60.sp,
                               color: AppColors.white,
                             ),
@@ -196,14 +240,31 @@ class _LoginPageState extends State<LoginPage>
                         position: _slideAnimation,
                         child: FadeTransition(
                           opacity: _fadeAnimation,
-                          child: CustomTextField(
-                            controller: _emailController,
-                            label: AppStrings.email,
-                            keyboardType: TextInputType.emailAddress,
-                            validator: Validators.validateEmail,
-                            prefixIcon: Icon(
-                              Icons.email_outlined,
-                              color: AppColors.primary,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.cardDark
+                                  : AppColors.white,
+                              borderRadius: BorderRadius.circular(16.r),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: isDark
+                                      ? Colors.black.withValues(alpha: 0.3)
+                                      : AppColors.shadow,
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: CustomTextField(
+                              controller: _emailController,
+                              label: AppStrings.email,
+                              keyboardType: TextInputType.emailAddress,
+                              validator: Validators.validateEmail,
+                              prefixIcon: Icon(
+                                Icons.email_outlined,
+                                color: AppColors.primary,
+                              ),
                             ),
                           ),
                         ),
@@ -216,27 +277,46 @@ class _LoginPageState extends State<LoginPage>
                         position: _slideAnimation,
                         child: FadeTransition(
                           opacity: _fadeAnimation,
-                          child: CustomTextField(
-                            controller: _passwordController,
-                            label: AppStrings.password,
-                            obscureText: _obscurePassword,
-                            validator: Validators.validatePassword,
-                            prefixIcon: Icon(
-                              Icons.lock_outline,
-                              color: AppColors.primary,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? AppColors.cardDark
+                                  : AppColors.white,
+                              borderRadius: BorderRadius.circular(16.r),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: isDark
+                                      ? Colors.black.withValues(alpha: 0.3)
+                                      : AppColors.shadow,
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: AppColors.textSecondary,
+                            child: CustomTextField(
+                              controller: _passwordController,
+                              label: AppStrings.password,
+                              obscureText: _obscurePassword,
+                              validator: Validators.validatePassword,
+                              prefixIcon: Icon(
+                                Icons.lock_outline,
+                                color: AppColors.primary,
                               ),
-                              onPressed: () {
-                                setState(() {
-                                  _obscurePassword = !_obscurePassword;
-                                });
-                              },
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.visibility_outlined,
+                                  color: isDark
+                                      ? AppColors.textSecondaryDark
+                                      : AppColors.textSecondary,
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    _obscurePassword = !_obscurePassword;
+                                  });
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -244,7 +324,7 @@ class _LoginPageState extends State<LoginPage>
 
                       SizedBox(height: 32.h),
 
-                      // Login Button
+                      // Login Button (more visible & comfortable)
                       SlideTransition(
                         position: _slideAnimation,
                         child: FadeTransition(
@@ -254,6 +334,12 @@ class _LoginPageState extends State<LoginPage>
                             onPressed: _login,
                             isLoading: state is AuthLoading,
                             icon: Icons.login_rounded,
+                            height: 62.h,
+                            borderRadius: 18.r,
+                            elevation: isDark ? 0 : 2,
+                            backgroundColor:
+                                isDark ? AppColors.primaryDark : AppColors.primary,
+                            textColor: AppColors.white,
                           ),
                         ),
                       ),
